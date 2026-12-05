@@ -1,5 +1,6 @@
 package tests;
 
+import io.restassured.response.Response;
 import io.restassured.specification.ResponseSpecification;
 import models.registration.RegistrationBodyModel;
 import models.registration.SuccessfulRegistrationResponseModel;
@@ -16,6 +17,7 @@ import testdata.DataGenerator;
 import java.util.stream.Stream;
 
 import static config.Endpoints.REGISTER;
+import static io.qameta.allure.Allure.step;
 import static io.restassured.RestAssured.given;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.equalTo;
@@ -49,13 +51,14 @@ public class RegistrationTests extends TestBase {
             SuccessfulRegistrationResponseModel registrationResponse =
                     authSteps.register(username, password);
 
-            assertThat(registrationResponse.getId()).isGreaterThan(0);
-            assertThat(registrationResponse.getUsername()).isEqualTo(username);
-            assertThat(registrationResponse.getFirstName()).isEqualTo("");
-            assertThat(registrationResponse.getLastName()).isEqualTo("");
-            assertThat(registrationResponse.getEmail()).isEqualTo("");
-
-            assertThat(registrationResponse.getRemoteAddr()).matches(REGISTRATION_IP_REGEXP);
+            step("Проверка полей ответа", () -> {
+                assertThat(registrationResponse.getId()).isGreaterThan(0);
+                assertThat(registrationResponse.getUsername()).isEqualTo(username);
+                assertThat(registrationResponse.getFirstName()).isEqualTo("");
+                assertThat(registrationResponse.getLastName()).isEqualTo("");
+                assertThat(registrationResponse.getEmail()).isEqualTo("");
+                assertThat(registrationResponse.getRemoteAddr()).matches(REGISTRATION_IP_REGEXP);
+            });
         }
     }
 
@@ -92,36 +95,48 @@ public class RegistrationTests extends TestBase {
             data.setUsername(login);
             data.setPassword(password);
 
-            given(registrationRequestSpec)
-                    .body(data)
-                    .when()
-                    .post(REGISTER)
-                    .then()
-                    .spec(responseSpec)
-                    .body(errorField + "[0]", equalTo(expectedErrorMessage));
+            Response response = step("Отправить запрос регистрации", () ->
+                    given(registrationRequestSpec)
+                        .body(data)
+                        .when()
+                        .post(REGISTER));
+
+            step("Проверить ошибку в поле " + errorField, () -> {
+                response.then()
+                        .spec(responseSpec)
+                        .body(errorField + "[0]", equalTo(expectedErrorMessage));
+            });
         }
 
         @Test
         @DisplayName("Редирект при отсутствии слеша в URL")
         void redirectRegistrationTest() {
 
-            given(registrationRequestSpec)
-                    .redirects().follow(false)
-                    .when()
-                    .post("/users/register")
-                    .then()
-                    .statusCode(301);
+            Response response = step("Отправить запрос регистрации без завершающего слеша", () ->
+                    given(registrationRequestSpec)
+                        .redirects().follow(false)
+                        .when()
+                        .post("/users/register"));
+
+            step("Проверить редирект со статусом 301", () -> {
+                response.then()
+                        .statusCode(301);
+            });
         }
 
         @Test
         @DisplayName("Регистрация по несуществующему эндпоинту")
         void invalidRegistrationEndpointTest() {
 
-            given(registrationRequestSpec)
-                    .when()
-                    .post("/users/register/super")
-                    .then()
-                    .statusCode(404);
+            Response response = step("Отправить запрос на несуществующий адрес", () ->
+                    given(registrationRequestSpec)
+                        .when()
+                        .post("/users/register/super"));
+
+            step("Проверить статус 404", () -> {
+                response.then()
+                        .statusCode(404);
+            });
         }
     }
 }

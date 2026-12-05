@@ -20,7 +20,7 @@ import static specs.registration.RegistrationSpec.successfulRegistrationResponse
 
 public class AuthSteps {
 
-    @Step("Регистрация юзера")
+    @Step("Зарегистрировать пользователя")
     public SuccessfulRegistrationResponseModel register(String username, String password) {
         RegistrationBodyModel data = new RegistrationBodyModel();
         data.setUsername(username);
@@ -36,7 +36,7 @@ public class AuthSteps {
                 .extract().as(SuccessfulRegistrationResponseModel.class);
     }
 
-    @Step("Авторизация")
+    @Step("Войти и получить токены")
     public SuccessfulLoginResponseModel login(String username, String password) {
         LoginBodyModel data = new LoginBodyModel();
         data.setUsername(username);
@@ -51,7 +51,7 @@ public class AuthSteps {
                 .extract().as(SuccessfulLoginResponseModel.class);
     }
 
-    @Step("Отправка запроса logout")
+    @Step("Выйти из аккаунта")
     public void logout(String refresh) {
         LogoutBodyModel data = new LogoutBodyModel();
         data.setRefresh(refresh);

@@ -1,5 +1,6 @@
 package tests;
 
+import io.restassured.response.Response;
 import models.logout.LogoutBodyModel;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
@@ -8,6 +9,7 @@ import org.junit.jupiter.api.Test;
 import java.util.Map;
 
 import static config.Endpoints.LOGOUT;
+import static io.qameta.allure.Allure.step;
 import static io.restassured.RestAssured.given;
 import static org.hamcrest.Matchers.contains;
 import static org.hamcrest.Matchers.equalTo;
@@ -31,6 +33,7 @@ public class LogoutTests extends TestBase {
             String username = dataGenerator.generateLogin();
             String password = dataGenerator.generatePassword();
             authSteps.register(username, password);
+
             String refreshToken = authSteps.login(username, password).getRefresh();
 
             authSteps.logout(refreshToken);
@@ -47,13 +50,17 @@ public class LogoutTests extends TestBase {
             LogoutBodyModel data = new LogoutBodyModel();
             data.setRefresh("");
 
-            given(logoutRequestSpec)
-                    .body(data)
-                    .when()
-                    .post(LOGOUT)
-                    .then()
-                    .spec(refreshFieldErrorResponseSpec)
-                    .body("refresh", contains(REGISTRATION_BLANK_ERROR));
+            Response response = step("Отправить пустой refresh-токен", () ->
+                    given(logoutRequestSpec)
+                        .body(data)
+                        .when()
+                        .post(LOGOUT));
+
+            step("Проверить ошибку пустого токена", () -> {
+                response.then()
+                        .spec(refreshFieldErrorResponseSpec)
+                        .body("refresh", contains(REGISTRATION_BLANK_ERROR));
+            });
         }
 
         @Test
@@ -62,26 +69,34 @@ public class LogoutTests extends TestBase {
             LogoutBodyModel data = new LogoutBodyModel();
             data.setRefresh("invalid-token");
 
-            given(logoutRequestSpec)
-                    .body(data)
-                    .when()
-                    .post(LOGOUT)
-                    .then()
-                    .spec(invalidLogoutResponseSpec)
-                    .body("detail", equalTo(LOGOUT_INVALID_TOKEN_ERROR))
-                    .body("code", equalTo(LOGOUT_INVALID_TOKEN_CODE));
+            Response response = step("Отправить некорректный refresh-токен", () ->
+                    given(logoutRequestSpec)
+                        .body(data)
+                        .when()
+                        .post(LOGOUT));
+
+            step("Проверить код и сообщение об ошибке токена", () -> {
+                response.then()
+                        .spec(invalidLogoutResponseSpec)
+                        .body("detail", equalTo(LOGOUT_INVALID_TOKEN_ERROR))
+                        .body("code", equalTo(LOGOUT_INVALID_TOKEN_CODE));
+            });
         }
 
         @Test
         @DisplayName("Не указан refresh-токен")
         void missingRefreshTokenTest() {
-            given(logoutRequestSpec)
-                    .body(Map.of())
-                    .when()
-                    .post(LOGOUT)
-                    .then()
-                    .spec(refreshFieldErrorResponseSpec)
-                    .body("refresh", contains(REGISTRATION_REQUIRED_ERROR));
+            Response response = step("Отправить запрос без refresh-токена", () ->
+                    given(logoutRequestSpec)
+                        .body(Map.of())
+                        .when()
+                        .post(LOGOUT));
+
+            step("Проверить ошибку обязательного поля refresh", () -> {
+                response.then()
+                        .spec(refreshFieldErrorResponseSpec)
+                        .body("refresh", contains(REGISTRATION_REQUIRED_ERROR));
+            });
         }
     }
 
