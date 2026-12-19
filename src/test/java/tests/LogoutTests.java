@@ -14,7 +14,7 @@ import static io.restassured.RestAssured.given;
 import static org.hamcrest.Matchers.contains;
 import static org.hamcrest.Matchers.equalTo;
 import static specs.logout.LogoutSpec.invalidLogoutResponseSpec;
-import static specs.logout.LogoutSpec.logoutRequestSpec;
+import static specs.BaseSpec.baseRequestSpec;
 import static specs.logout.LogoutSpec.refreshFieldErrorResponseSpec;
 import static testdata.TestData.LOGOUT_INVALID_TOKEN_CODE;
 import static testdata.TestData.LOGOUT_INVALID_TOKEN_ERROR;
@@ -32,11 +32,11 @@ public class LogoutTests extends TestBase {
         public void successfulLogoutTest() {
             String username = dataGenerator.generateLogin();
             String password = dataGenerator.generatePassword();
-            authSteps.register(username, password);
+            api.users.register(username, password);
 
-            String refreshToken = authSteps.login(username, password).getRefresh();
+            String refreshToken = api.auth.login(username, password).getRefresh();
 
-            authSteps.logout(refreshToken);
+            api.auth.logout(refreshToken);
         }
     }
 
@@ -51,7 +51,7 @@ public class LogoutTests extends TestBase {
             data.setRefresh("");
 
             Response response = step("Отправить пустой refresh-токен", () ->
-                    given(logoutRequestSpec)
+                    given(baseRequestSpec)
                         .body(data)
                         .when()
                         .post(LOGOUT));
@@ -70,7 +70,7 @@ public class LogoutTests extends TestBase {
             data.setRefresh("invalid-token");
 
             Response response = step("Отправить некорректный refresh-токен", () ->
-                    given(logoutRequestSpec)
+                    given(baseRequestSpec)
                         .body(data)
                         .when()
                         .post(LOGOUT));
@@ -87,7 +87,7 @@ public class LogoutTests extends TestBase {
         @DisplayName("Не указан refresh-токен")
         void missingRefreshTokenTest() {
             Response response = step("Отправить запрос без refresh-токена", () ->
-                    given(logoutRequestSpec)
+                    given(baseRequestSpec)
                         .body(Map.of())
                         .when()
                         .post(LOGOUT));

@@ -21,7 +21,7 @@ import static io.qameta.allure.Allure.step;
 import static io.restassured.RestAssured.given;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.equalTo;
-import static specs.registration.RegistrationSpec.registrationRequestSpec;
+import static specs.BaseSpec.baseRequestSpec;
 import static specs.registration.RegistrationSpec.requiredParametersPasswordRegistrationResponseSpec;
 import static specs.registration.RegistrationSpec.requiredParametersUsernameRegistrationResponseSpec;
 import static testdata.TestData.REGISTRATION_BLANK_ERROR;
@@ -49,7 +49,7 @@ public class RegistrationTests extends TestBase {
         @DisplayName("Успешная регистрация")
         public void successfulRegistrationTest() {
             SuccessfulRegistrationResponseModel registrationResponse =
-                    authSteps.register(username, password);
+                    api.users.register(username, password);
 
             step("Проверка полей ответа", () -> {
                 assertThat(registrationResponse.getId()).isGreaterThan(0);
@@ -96,7 +96,7 @@ public class RegistrationTests extends TestBase {
             data.setPassword(password);
 
             Response response = step("Отправить запрос регистрации", () ->
-                    given(registrationRequestSpec)
+                    given(baseRequestSpec)
                         .body(data)
                         .when()
                         .post(REGISTER));
@@ -113,7 +113,7 @@ public class RegistrationTests extends TestBase {
         void redirectRegistrationTest() {
 
             Response response = step("Отправить запрос регистрации без завершающего слеша", () ->
-                    given(registrationRequestSpec)
+                    given(baseRequestSpec)
                         .redirects().follow(false)
                         .when()
                         .post("/users/register"));
@@ -129,7 +129,7 @@ public class RegistrationTests extends TestBase {
         void invalidRegistrationEndpointTest() {
 
             Response response = step("Отправить запрос на несуществующий адрес", () ->
-                    given(registrationRequestSpec)
+                    given(baseRequestSpec)
                         .when()
                         .post("/users/register/super"));
 

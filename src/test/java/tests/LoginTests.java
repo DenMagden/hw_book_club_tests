@@ -20,7 +20,7 @@ import static io.qameta.allure.Allure.step;
 import static io.restassured.RestAssured.given;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.equalTo;
-import static specs.login.LoginSpec.loginRequestSpec;
+import static specs.BaseSpec.baseRequestSpec;
 import static specs.login.LoginSpec.requiredParametersPasswordLoginResponseSpec;
 import static specs.login.LoginSpec.requiredParametersUsernameLoginResponseSpec;
 import static specs.login.LoginSpec.wrongCredentialsLoginResponseSpec;
@@ -40,7 +40,7 @@ public class LoginTests extends TestBase {
         login_username = dataGenerator.generateLogin();
         login_password = dataGenerator.generatePassword();
 
-        authSteps.register(login_username, login_password);
+        api.users.register(login_username, login_password);
     }
 
     @Nested
@@ -50,8 +50,7 @@ public class LoginTests extends TestBase {
         @Test
         @DisplayName("Успешный вход в аккаунт")
         public void successfulLoginTest() {
-            SuccessfulLoginResponseModel loginResponse =
-                    authSteps.login(login_username, login_password);
+            SuccessfulLoginResponseModel loginResponse = api.auth.login(login_username, login_password);
 
             step("Проверка полей ответа", () -> {
                 String actualAccess = loginResponse.getAccess();
@@ -86,7 +85,7 @@ public class LoginTests extends TestBase {
             data.setPassword(password);
 
             Response response = step("Войти с неверными учётными данными", () ->
-                    given(loginRequestSpec)
+                    given(baseRequestSpec)
                         .body(data)
                         .when()
                         .post(LOGIN));
@@ -123,7 +122,7 @@ public class LoginTests extends TestBase {
             data.setPassword(password);
 
             Response response = step("Отправить запрос на вход", () ->
-                    given(loginRequestSpec)
+                    given(baseRequestSpec)
                         .body(data)
                         .when()
                         .post(LOGIN));

@@ -2,7 +2,6 @@ package tests;
 
 import io.qameta.allure.Step;
 import io.restassured.response.Response;
-import io.restassured.specification.RequestSpecification;
 import models.registration.SuccessfulRegistrationResponseModel;
 import models.user.UpdateUserBodyModel;
 import org.junit.jupiter.api.BeforeEach;
@@ -17,12 +16,9 @@ import org.junit.jupiter.params.provider.ValueSource;
 import java.util.Map;
 import java.util.stream.Stream;
 
-import static config.Endpoints.UPDATE_USER;
 import static io.qameta.allure.Allure.step;
-import static io.restassured.RestAssured.given;
 import static org.hamcrest.Matchers.contains;
 import static org.hamcrest.Matchers.equalTo;
-import static specs.BaseSpec.baseRequestSpec;
 import static specs.user.UpdateUserSpec.invalidUpdateResponseSpec;
 import static specs.user.UpdateUserSpec.successfulUpdateResponseSpec;
 import static testdata.TestData.INVALID_EMAIL_ERROR;
@@ -40,12 +36,8 @@ class UpdateUserTests extends TestBase {
     void registerAndLogin() {
         String username = dataGenerator.generateLogin();
         String password = dataGenerator.generatePassword();
-        profile = authSteps.register(username, password);
-        accessToken = authSteps.login(username, password).getAccess();
-    }
-
-    private RequestSpecification authorizedRequest() {
-        return given(baseRequestSpec).auth().oauth2(accessToken);
+        profile = api.users.register(username, password);
+        accessToken = api.auth.login(username, password).getAccess();
     }
 
     @Step("Подготовить все поля профиля для PUT")
@@ -65,9 +57,7 @@ class UpdateUserTests extends TestBase {
         @DisplayName("PUT обновляет все поля профиля")
         void fullUpdateTest() {
             UpdateUserBodyModel data = fullUpdate();
-            Response response = step("Отправить PUT со всеми полями профиля", () ->
-                    authorizedRequest().body(data)
-                            .when().put(UPDATE_USER));
+            Response response = api.users.updateProfile(accessToken, data);
 
             step("Проверить обновлённые поля и ID пользователя", () -> {
                 response.then().spec(successfulUpdateResponseSpec)
@@ -84,9 +74,7 @@ class UpdateUserTests extends TestBase {
         void partialUpdateTest() {
             UpdateUserBodyModel data = new UpdateUserBodyModel();
             data.setFirstName(dataGenerator.generateFirstName());
-            Response response = step("Отправить PATCH с новым именем", () ->
-                    authorizedRequest().body(data)
-                            .when().patch(UPDATE_USER));
+            Response response = api.users.patchProfile(accessToken, data);
 
             step("Проверить новое имя и сохранение остальных полей", () -> {
                 response.then().spec(successfulUpdateResponseSpec)
@@ -116,9 +104,7 @@ class UpdateUserTests extends TestBase {
                 default -> throw new IllegalArgumentException(missingField);
             }
 
-            Response response = step("Отправить PUT без поля " + missingField, () ->
-                    authorizedRequest().body(data)
-                            .when().put(UPDATE_USER));
+            Response response = api.users.updateProfile(accessToken, data);
 
             step("Проверить ошибку обязательного поля " + missingField, () -> {
                 response.then().spec(invalidUpdateResponseSpec)
@@ -139,9 +125,7 @@ class UpdateUserTests extends TestBase {
         @ParameterizedTest(name = "{0}")
         @MethodSource("invalidPatchData")
         void invalidPatchFieldTest(String scenario, String field, String value, String expectedError) {
-            Response response = step("Отправить PATCH с некорректным полем " + field, () ->
-                    authorizedRequest().body(Map.of(field, value))
-                            .when().patch(UPDATE_USER));
+            Response response = api.users.patchProfile(accessToken, Map.of(field, value));
 
             step("Проверить ошибку в поле " + field, () -> {
                 response.then().spec(invalidUpdateResponseSpec)
