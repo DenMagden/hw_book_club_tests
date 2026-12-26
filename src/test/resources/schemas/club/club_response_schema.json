@@ -1,0 +1,41 @@
+{
+  "$schema": "http://json-schema.org/draft-04/schema#",
+  "type": "object",
+  "required": ["id", "bookTitle", "bookAuthors", "publicationYear", "description", "telegramChatLink", "owner", "members", "reviews", "created", "modified"],
+  "properties": {
+    "id": { "type": "integer" },
+    "bookTitle": { "type": "string" },
+    "bookAuthors": { "type": "string" },
+    "publicationYear": { "type": "integer" },
+    "description": { "type": "string" },
+    "telegramChatLink": { "type": "string" },
+    "owner": { "type": "integer" },
+    "members": { "type": "array", "items": { "type": "integer" } },
+    "reviews": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "club", "user", "review", "assessment", "readPages", "created", "modified"],
+        "properties": {
+          "id": { "type": "integer" },
+          "club": { "type": "integer" },
+          "user": {
+            "type": "object",
+            "required": ["id", "username"],
+            "properties": {
+              "id": { "type": "integer" },
+              "username": { "type": "string" }
+            }
+          },
+          "review": { "type": "string" },
+          "assessment": { "type": "integer" },
+          "readPages": { "type": "integer" },
+          "created": { "type": "string", "format": "date-time" },
+          "modified": { "type": "string", "format": "date-time" }
+        }
+      }
+    },
+    "created": { "type": "string", "format": "date-time" },
+    "modified": { "type": ["string", "null"], "format": "date-time" }
+  }
+}

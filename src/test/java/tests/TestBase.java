@@ -1,14 +1,14 @@
 package tests;
 
+import api.ApiClient;
 import io.restassured.RestAssured;
 import org.junit.jupiter.api.BeforeAll;
-import steps.AuthSteps;
 import testdata.DataGenerator;
 
 public class TestBase {
 
+    protected static final ApiClient api = new ApiClient();
     public final DataGenerator dataGenerator = new DataGenerator();
-    public final AuthSteps authSteps = new AuthSteps();
 
     @BeforeAll
     public static void setUp() {

@@ -1,5 +1,6 @@
 package tests;
 
+import io.restassured.response.Response;
 import io.restassured.specification.ResponseSpecification;
 import models.login.LoginBodyModel;
 import models.login.SuccessfulLoginResponseModel;
@@ -15,10 +16,11 @@ import org.junit.jupiter.params.provider.MethodSource;
 import java.util.stream.Stream;
 
 import static config.Endpoints.LOGIN;
+import static io.qameta.allure.Allure.step;
 import static io.restassured.RestAssured.given;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.equalTo;
-import static specs.login.LoginSpec.loginRequestSpec;
+import static specs.BaseSpec.baseRequestSpec;
 import static specs.login.LoginSpec.requiredParametersPasswordLoginResponseSpec;
 import static specs.login.LoginSpec.requiredParametersUsernameLoginResponseSpec;
 import static specs.login.LoginSpec.wrongCredentialsLoginResponseSpec;
@@ -38,7 +40,7 @@ public class LoginTests extends TestBase {
         login_username = dataGenerator.generateLogin();
         login_password = dataGenerator.generatePassword();
 
-        authSteps.register(login_username, login_password);
+        api.users.register(login_username, login_password);
     }
 
     @Nested
@@ -48,14 +50,15 @@ public class LoginTests extends TestBase {
         @Test
         @DisplayName("Успешный вход в аккаунт")
         public void successfulLoginTest() {
-            SuccessfulLoginResponseModel loginResponse =
-                    authSteps.login(login_username, login_password);
+            SuccessfulLoginResponseModel loginResponse = api.auth.login(login_username, login_password);
 
-            String actualAccess = loginResponse.getAccess();
-            String actualRefresh = loginResponse.getRefresh();
-            assertThat(loginResponse.getAccess()).startsWith(LOGIN_TOKEN_PREFIX);
-            assertThat(loginResponse.getRefresh()).startsWith(LOGIN_TOKEN_PREFIX);
-            assertThat(actualAccess).isNotEqualTo(actualRefresh);
+            step("Проверка полей ответа", () -> {
+                String actualAccess = loginResponse.getAccess();
+                String actualRefresh = loginResponse.getRefresh();
+                assertThat(loginResponse.getAccess()).startsWith(LOGIN_TOKEN_PREFIX);
+                assertThat(loginResponse.getRefresh()).startsWith(LOGIN_TOKEN_PREFIX);
+                assertThat(actualAccess).isNotEqualTo(actualRefresh);
+            });
         }
     }
 
@@ -81,13 +84,17 @@ public class LoginTests extends TestBase {
             data.setUsername(login);
             data.setPassword(password);
 
-            given(loginRequestSpec)
-                    .body(data)
-                    .when()
-                    .post(LOGIN)
-                    .then()
-                    .spec(wrongCredentialsLoginResponseSpec)
-                    .body("detail", equalTo(LOGIN_WRONG_CREDENTIALS_ERROR));
+            Response response = step("Войти с неверными учётными данными", () ->
+                    given(baseRequestSpec)
+                        .body(data)
+                        .when()
+                        .post(LOGIN));
+
+            step("Проверить отказ во входе", () -> {
+                response.then()
+                        .spec(wrongCredentialsLoginResponseSpec)
+                        .body("detail", equalTo(LOGIN_WRONG_CREDENTIALS_ERROR));
+            });
         }
 
         Stream<Arguments> errorRegistrationData() {
@@ -114,13 +121,17 @@ public class LoginTests extends TestBase {
             data.setUsername(login);
             data.setPassword(password);
 
-            given(loginRequestSpec)
-                    .body(data)
-                    .when()
-                    .post(LOGIN)
-                    .then()
-                    .spec(responseSpec)
-                    .body(errorField + "[0]", equalTo(expectedErrorMessage));
+            Response response = step("Отправить запрос на вход", () ->
+                    given(baseRequestSpec)
+                        .body(data)
+                        .when()
+                        .post(LOGIN));
+
+            step("Проверить ошибку в поле " + errorField, () -> {
+                response.then()
+                        .spec(responseSpec)
+                        .body(errorField + "[0]", equalTo(expectedErrorMessage));
+            });
         }
     }
 }

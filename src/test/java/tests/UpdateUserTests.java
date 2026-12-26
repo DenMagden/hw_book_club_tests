@@ -1,6 +1,7 @@
 package tests;
 
-import io.restassured.specification.RequestSpecification;
+import io.qameta.allure.Step;
+import io.restassured.response.Response;
 import models.registration.SuccessfulRegistrationResponseModel;
 import models.user.UpdateUserBodyModel;
 import org.junit.jupiter.api.BeforeEach;
@@ -15,11 +16,9 @@ import org.junit.jupiter.params.provider.ValueSource;
 import java.util.Map;
 import java.util.stream.Stream;
 
-import static config.Endpoints.UPDATE_USER;
-import static io.restassured.RestAssured.given;
+import static io.qameta.allure.Allure.step;
 import static org.hamcrest.Matchers.contains;
 import static org.hamcrest.Matchers.equalTo;
-import static specs.BaseSpec.baseRequestSpec;
 import static specs.user.UpdateUserSpec.invalidUpdateResponseSpec;
 import static specs.user.UpdateUserSpec.successfulUpdateResponseSpec;
 import static testdata.TestData.INVALID_EMAIL_ERROR;
@@ -33,17 +32,15 @@ class UpdateUserTests extends TestBase {
     private String accessToken;
 
     @BeforeEach
+    @Step("Зарегистрировать пользователя и получить access-токен")
     void registerAndLogin() {
         String username = dataGenerator.generateLogin();
         String password = dataGenerator.generatePassword();
-        profile = authSteps.register(username, password);
-        accessToken = authSteps.login(username, password).getAccess();
+        profile = api.users.register(username, password);
+        accessToken = api.auth.login(username, password).getAccess();
     }
 
-    private RequestSpecification authorizedRequest() {
-        return given(baseRequestSpec).auth().oauth2(accessToken);
-    }
-
+    @Step("Подготовить все поля профиля для PUT")
     private UpdateUserBodyModel fullUpdate() {
         UpdateUserBodyModel data = new UpdateUserBodyModel();
         data.setUsername(dataGenerator.generateLogin() + "_" + profile.getId());
@@ -60,14 +57,16 @@ class UpdateUserTests extends TestBase {
         @DisplayName("PUT обновляет все поля профиля")
         void fullUpdateTest() {
             UpdateUserBodyModel data = fullUpdate();
-            authorizedRequest().body(data)
-                    .when().put(UPDATE_USER)
-                    .then().spec(successfulUpdateResponseSpec)
-                    .body("id", equalTo(profile.getId()))
-                    .body("username", equalTo(data.getUsername()))
-                    .body("firstName", equalTo(data.getFirstName()))
-                    .body("lastName", equalTo(data.getLastName()))
-                    .body("email", equalTo(data.getEmail()));
+            Response response = api.users.updateProfile(accessToken, data);
+
+            step("Проверить обновлённые поля и ID пользователя", () -> {
+                response.then().spec(successfulUpdateResponseSpec)
+                        .body("id", equalTo(profile.getId()))
+                        .body("username", equalTo(data.getUsername()))
+                        .body("firstName", equalTo(data.getFirstName()))
+                        .body("lastName", equalTo(data.getLastName()))
+                        .body("email", equalTo(data.getEmail()));
+            });
         }
 
         @Test
@@ -75,14 +74,16 @@ class UpdateUserTests extends TestBase {
         void partialUpdateTest() {
             UpdateUserBodyModel data = new UpdateUserBodyModel();
             data.setFirstName(dataGenerator.generateFirstName());
-            authorizedRequest().body(data)
-                    .when().patch(UPDATE_USER)
-                    .then().spec(successfulUpdateResponseSpec)
-                    .body("id", equalTo(profile.getId()))
-                    .body("firstName", equalTo(data.getFirstName()))
-                    .body("username", equalTo(profile.getUsername()))
-                    .body("lastName", equalTo(profile.getLastName()))
-                    .body("email", equalTo(profile.getEmail()));
+            Response response = api.users.patchProfile(accessToken, data);
+
+            step("Проверить новое имя и сохранение остальных полей", () -> {
+                response.then().spec(successfulUpdateResponseSpec)
+                        .body("id", equalTo(profile.getId()))
+                        .body("firstName", equalTo(data.getFirstName()))
+                        .body("username", equalTo(profile.getUsername()))
+                        .body("lastName", equalTo(profile.getLastName()))
+                        .body("email", equalTo(profile.getEmail()));
+            });
         }
     }
 
@@ -103,10 +104,12 @@ class UpdateUserTests extends TestBase {
                 default -> throw new IllegalArgumentException(missingField);
             }
 
-            authorizedRequest().body(data)
-                    .when().put(UPDATE_USER)
-                    .then().spec(invalidUpdateResponseSpec)
-                    .body(missingField, contains(REGISTRATION_REQUIRED_ERROR));
+            Response response = api.users.updateProfile(accessToken, data);
+
+            step("Проверить ошибку обязательного поля " + missingField, () -> {
+                response.then().spec(invalidUpdateResponseSpec)
+                        .body(missingField, contains(REGISTRATION_REQUIRED_ERROR));
+            });
         }
 
         static Stream<Arguments> invalidPatchData() {
@@ -118,14 +121,16 @@ class UpdateUserTests extends TestBase {
             );
         }
 
-        @DisplayName("PATCH — ")
+        @DisplayName("PATCH с некорректными данными")
         @ParameterizedTest(name = "{0}")
         @MethodSource("invalidPatchData")
         void invalidPatchFieldTest(String scenario, String field, String value, String expectedError) {
-            authorizedRequest().body(Map.of(field, value))
-                    .when().patch(UPDATE_USER)
-                    .then().spec(invalidUpdateResponseSpec)
-                    .body(field, contains(expectedError));
+            Response response = api.users.patchProfile(accessToken, Map.of(field, value));
+
+            step("Проверить ошибку в поле " + field, () -> {
+                response.then().spec(invalidUpdateResponseSpec)
+                        .body(field, contains(expectedError));
+            });
         }
     }
 }
